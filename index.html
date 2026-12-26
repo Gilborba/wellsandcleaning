@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planejador Inteligente de Reforma</title>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    margin:0;
+    background:#f4f6f9;
+}
+
+header{
+    background:#1f4e79;
+    color:#fff;
+    padding:16px;
+    text-align:center;
+}
+
+.c{
+    max-width:1200px;
+    margin:auto;
+    padding:16px;
+}
+
+.card{
+    background:#fff;
+    padding:16px;
+    border-radius:10px;
+    margin-bottom:12px;
+    box-shadow:0 2px 4px rgba(0,0,0,.08);
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:10px;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:8px;
+}
+.table-wrap{
+    overflow-x:auto;
+    width:100%;
+}
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+}
+
+th{
+    background:#e8edf3;
+}
+
+input,select{
+    width:100%;
+    padding:8px;
+    box-sizing:border-box;
+}
+
+button{
+    width:100%;
+    padding:14px;
+    background:#1f4e79;
+    color:#fff;
+    border:0;
+    border-radius:8px;
+    cursor:pointer;
+    font-size:16px;
+}
+
+button:hover{
+    opacity:.95;
+}
+
+.aviso{
+    background:#fff8dc;
+    border-left:5px solid #f0ad4e;
+    padding:10px;
+    margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>Planejador Inteligente de Reforma</h1>
+<p>Material/Mão de Obra: Referência 2026</p>
+</header>
+
+<div class="c">
+
+<div class="card">
+<h3>Dados da Reforma</h3>
+
+<div class="grid">
+
+<div>
+<label>Área Gourmet (m²)</label>
+<input id="g" type="number" value="20">
+</div>
+
+<div>
+<label>Área Suíte (m²)</label>
+<input id="s" type="number" value="12">
+</div>
+
+<div>
+<label>Área Banheiro (m²)</label>
+<input id="b" type="number" value="3">
+</div>
+
+<div>
+<label>Valor Atual do Imóvel (R$)</label>
+<input id="imovel" type="number" value="300000">
+</div>
+
+</div>
+</div>
+
+<div class="card">
+
+<h3>Configuração Comercial do Profissional</h3>
+
+<div class="grid">
+
+<div>
+<label>Valor Hora (R$)</label>
+<input id="valorHora" type="number" value="60">
+</div>
+
+<div>
+<label>Valor Diária (R$)</label>
+<input id="valorDia" type="number" value="350">
+</div>
+
+<div>
+<label>Valor Piso (R$/m²)</label>
+<input id="valorPisoM2" type="number" value="45">
+</div>
+
+<div>
+<label>Margem de Lucro (%)</label>
+<input id="margem" type="number" value="15">
+</div>
+
+<div>
+<label>Reserva para Imprevistos (%)</label>
+<input id="reserva" type="number" value="5">
+</div>
+
+<div>
+<label>Índice de Atualização de Custos</label>
+<input id="indice" type="number" value="1.00" step="0.01">
+</div>
+<div class="aviso">
+<b>Interpretação do índice:</b><br>
+1.000 = sem alteração de custos-início de 2026<br>
+1.050 = aumento de 5,0%<br>
+1.100 = aumento de 10,0%<br>
+1.154 = aumento de 15,4%<br>
+0.950 = redução de 5,0%
+</div>
+</div>
+
+</div>
+
+<div class="card">
+
+<h3>Serviços</h3>
+
+<label><input type="checkbox" id="umidade" checked> Correção de Umidade</label><br>
+<label><input type="checkbox" id="janelas" checked> Troca de Janelas</label><br>
+<label><input type="checkbox" id="telhado" checked> Elevação do Telhado</label><br>
+<label><input type="checkbox" id="eletrica" checked> Instalação Elétrica</label><br>
+<label><input type="checkbox" id="quadro" checked> Ampliação do Quadro Elétrico</label><br>
+<label><input type="checkbox" id="hidraulica" checked> Mudanças Hidráulicas</label><br>
+<label><input type="checkbox" id="pintura" checked> Pintura</label><br>
+<label><input type="checkbox" id="iluminacao" checked> Nova Iluminação</label>
+
+</div>
+
+<button onclick="calc()">Gerar Estimativa</button>
+
+<div id="r" class="card" style="display:none"></div>
+
+</div>
+
+<script>
+
+function gEl(id){
+    return document.getElementById(id);
+}
+
+function m(v){
+    return v.toLocaleString('pt-BR',{
+        style:'currency',
+        currency:'BRL'
+    });
+}
+
+function calc(){
+
+let g = +gEl('g').value;
+let s = +gEl('s').value;
+let b = +gEl('b').value;
+
+let area = g+s+b;
+let valorImovel = +gEl('imovel').value;
+
+let totalMateriais = 0;
+let valorizacao = 0;
+
+let gourmet = g * 145;
+let suite = s * 120;
+let banheiro = b * 200;
+
+totalMateriais += gourmet + suite + banheiro;
+
+valorizacao +=
+(g * 300) +
+(s * 220) +
+(b * 450);
+
+const servicos = [
+
+['umidade','Correção de Umidade','diaria',3500,7000],
+['janelas','Troca de Janelas','hora',2800,5000],
+['telhado','Elevação do Telhado','diaria',12000,18000],
+['eletrica','Instalação Elétrica','hora',5000,8500],
+['quadro','Ampliação do Quadro','hora',2500,3000],
+['hidraulica','Mudanças Hidráulicas','hora',3500,4500],
+['pintura','Pintura','m2',4800,7000],
+['iluminacao','Nova Iluminação','hora',2200,4000]
+
+];
+
+let linhasServicos = '';
+
+servicos.forEach(serv=>{
+
+if(gEl(serv[0]).checked){
+
+totalMateriais += serv[3];
+valorizacao += serv[4];
+
+linhasServicos += `
+<tr>
+<td>${serv[1]}</td>
+<td>${serv[2]}</td>
+<td>${m(serv[3])}</td>
+</tr>
+`;
+
+}
+
+});
+
+let valorHora = +gEl('valorHora').value;
+let valorDia = +gEl('valorDia').value;
+let valorPisoM2 = +gEl('valorPisoM2').value;
+let margem = (+gEl('margem').value || 0)/100;
+let reservaPerc = (+gEl('reserva').value || 0)/100;
+let indice = parseFloat(gEl('indice').value);
+
+if(isNaN(indice) || indice <= 0){
+    indice = 1;
+}
+
+let maoObra = 0;
+
+// Piso
+maoObra += area * valorPisoM2;
+
+// Serviços
+
+if(gEl('janelas').checked)
+    maoObra += 6 * valorHora;
+
+if(gEl('eletrica').checked)
+    maoObra += 16 * valorHora;
+
+if(gEl('quadro').checked)
+    maoObra += 4 * valorHora;
+
+if(gEl('hidraulica').checked)
+    maoObra += 12 * valorHora;
+
+if(gEl('iluminacao').checked)
+    maoObra += 6 * valorHora;
+
+if(gEl('telhado').checked)
+    maoObra += 4 * valorDia;
+
+if(gEl('umidade').checked)
+    maoObra += 2 * valorDia;
+
+if(gEl('pintura').checked)
+    maoObra += area * 18;
+
+// Aplicação do índice de atualização
+
+totalMateriais *= indice;
+maoObra *= indice;
+
+let lucro = maoObra * margem;
+let reserva = maoObra * reservaPerc;
+
+let proposta = totalMateriais + maoObra + lucro + reserva;
+
+let custoM2 = area ? proposta/area : 0;
+
+gEl('r').style.display='block';
+
+gEl('r').innerHTML = `
+
+<h2>Resumo Geral</h2>
+
+<table>
+
+<tr>
+<td>Área Total</td>
+<td>${area.toFixed(1)} m²</td>
+</tr>
+
+<tr>
+<td>Materiais</td>
+<td>${m(totalMateriais)}</td>
+</tr>
+
+<tr>
+<td>Mão de Obra</td>
+<td>${m(maoObra)}</td>
+</tr>
+
+<tr>
+<td>Lucro</td>
+<td>${m(lucro)}</td>
+</tr>
+
+<tr>
+<td>Reserva</td>
+<td>${m(reserva)}</td>
+</tr>
+
+<tr>
+<td><b>Proposta Sugerida</b></td>
+<td><b>${m(proposta)}</b></td>
+</tr>
+
+<tr>
+<td>Custo por m²</td>
+<td>${m(custoM2)}</td>
+</tr>
+
+<tr>
+<td>Valorização Potencial</td>
+<td>${m(valorizacao)}</td>
+</tr>
+
+<tr>
+<td>Novo Valor do Imóvel</td>
+<td>${m(valorImovel + valorizacao)}</td>
+</tr>
+
+<tr>
+<tr>
+<td>Índice Aplicado</td>
+<td>${indice.toFixed(3)}</td>
+</tr>
+
+<tr>
+<td>Equivalência</td>
+<td>
+${((indice - 1) * 100).toFixed(1)}%
+${indice >= 1 ? 'de aumento' : 'de redução'}
+</td>
+
+
+<h2>Pisos por Ambiente</h2>
+
+<table>
+
+<tr>
+<th>Ambiente</th>
+<th>Custo</th>
+</tr>
+
+<tr>
+<td>Área Gourmet</td>
+<td>${m(gourmet)}</td>
+</tr>
+
+<tr>
+<td>Suíte</td>
+<td>${m(suite)}</td>
+</tr>
+
+<tr>
+<td>Banheiro</td>
+<td>${m(banheiro)}</td>
+</tr>
+
+</table>
+
+<h2>Serviços Complementares</h2>
+
+<table>
+
+<tr>
+<th>Serviço</th>
+<th>Método Sugerido</th>
+<th>Material</th>
+</tr>
+
+${linhasServicos}
+
+</table>
+
+<h2>Materiais Estimados</h2>
+
+<table>
+
+<tr>
+<td>Piso (10% perda)</td>
+<td>${(area*1.10).toFixed(1)} m²</td>
+</tr>
+
+<tr>
+<td>Argamassa</td>
+<td>${Math.ceil(area/4)} sacos</td>
+</tr>
+
+<tr>
+<td>Rejunte</td>
+<td>${(area*0.25).toFixed(1)} kg</td>
+</tr>
+
+</table>
+
+<h2>Negociação</h2>
+
+<table>
+
+<tr>
+<td>Valor Sugerido</td>
+<td>${m(proposta)}</td>
+</tr>
+
+<tr>
+<td>Valor Negociado</td>
+<td>__________</td>
+</tr>
+
+<tr>
+<td>Desconto Concedido</td>
+<td>__________</td>
+</tr>
+
+</table>
+
+<div class="aviso">
+<b>Importante:</b><br>
+Este aplicativo fornece estimativas de materiais, produtividade e custos.
+Os valores de mão de obra são definidos pelo profissional e servem apenas como referência comercial.
+</div>
+
+`;
+
+}
+
+</script>
+
+</body>
+</html>
+
